@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     # Local-development default only. Real deployments override it.
-    database_url: str = "postgresql+psycopg://kubeopt:kubeopt@localhost:5432/kubeopt"
+    database_url: str = "postgresql+psycopg://kubeopt:kubeopt@localhost:55432/kubeopt"
 
 
 @lru_cache
