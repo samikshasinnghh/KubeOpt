@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reserve-a
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "4Gi"
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: reserve-b
+spec:
+  containers:
+    - name: app
+      image: nginx:1.27
+      resources:
+        requests:
+          cpu: "100m"
+          memory: "4Gi"
