@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oversized
+  namespace: default
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: oversized
+  template:
+    metadata:
+      labels:
+        app: oversized
+    spec:
+      containers:
+        - name: web
+          image: nginx:1.27
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
