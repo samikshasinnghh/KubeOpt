@@ -34,3 +34,5 @@ frontend/dist/
 # Local data
 *.log
 pgdata/
+
+scratch/

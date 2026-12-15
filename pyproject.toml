@@ -15,6 +15,7 @@ dependencies = [
     "psycopg[binary]",
     "alembic",
     "httpx",
+    "pandas",
 ]
 
 [project.optional-dependencies]
