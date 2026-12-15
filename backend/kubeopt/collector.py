@@ -23,6 +23,14 @@ def workload_name(pod: str) -> str:
     return parts[0] if len(parts) == 3 else pod
 
 
+def align_window(start: float, end: float, step_seconds: int) -> tuple[int, int]:
+    """Round both ends down to a multiple of the step, so every run asks for
+    the same timestamps and repeated saves line up."""
+    aligned_start = (int(start) // step_seconds) * step_seconds
+    aligned_end = (int(end) // step_seconds) * step_seconds
+    return aligned_start, aligned_end
+
+
 def _to_frame(samples: list[Sample], column: str) -> pd.DataFrame:
     rows = [
         {
@@ -47,6 +55,7 @@ def collect(
     end: float,
     step_seconds: int = 60,
 ) -> pd.DataFrame:
+    start, end = align_window(start, end, step_seconds)
     frames = {}
     for name, query in queries.all_queries(namespace).items():
         samples = client.query_range(query, start, end, step_seconds)
