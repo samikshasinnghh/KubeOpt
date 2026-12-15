@@ -1,0 +1,42 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: periodic
+  namespace: workloads
+  labels:
+    app: periodic
+    pattern: periodic
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: periodic
+  template:
+    metadata:
+      labels:
+        app: periodic
+        pattern: periodic
+    spec:
+      containers:
+        - name: periodic
+          image: python:3.13-alpine
+          command:
+            - python
+            - -c
+            - |
+              import time
+              while True:
+                  busy_until = time.time() + 300
+                  while time.time() < busy_until:
+                      end = time.time() + 0.5
+                      while time.time() < end:
+                          pass
+                      time.sleep(0.5)
+                  time.sleep(300)
+          resources:
+            requests:
+              cpu: 250m
+              memory: 64Mi
+            limits:
+              cpu: 1000m
+              memory: 128Mi

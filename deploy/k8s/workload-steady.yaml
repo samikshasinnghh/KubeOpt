@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: steady
+  namespace: workloads
+  labels:
+    app: steady
+    pattern: steady
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: steady
+  template:
+    metadata:
+      labels:
+        app: steady
+        pattern: steady
+    spec:
+      containers:
+        - name: steady
+          image: python:3.13-alpine
+          command:
+            - python
+            - -c
+            - |
+              import time
+              while True:
+                  end = time.time() + 0.1
+                  while time.time() < end:
+                      pass
+                  time.sleep(0.9)
+          resources:
+            requests:
+              cpu: 200m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi

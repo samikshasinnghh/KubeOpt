@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spiky
+  namespace: workloads
+  labels:
+    app: spiky
+    pattern: spiky
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spiky
+  template:
+    metadata:
+      labels:
+        app: spiky
+        pattern: spiky
+    spec:
+      containers:
+        - name: spiky
+          image: python:3.13-alpine
+          command:
+            - python
+            - -c
+            - |
+              import time
+              while True:
+                  time.sleep(25)
+                  end = time.time() + 5
+                  while time.time() < end:
+                      pass
+          resources:
+            requests:
+              cpu: 200m
+              memory: 64Mi
+            limits:
+              cpu: 1000m
+              memory: 128Mi
