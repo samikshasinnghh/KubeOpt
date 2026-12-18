@@ -35,6 +35,10 @@ BASE_CAVEAT = (
     "Samples are one minute apart, so short bursts are not seen and the highest "
     "sample is not the true peak. Requests only: limits are not recommended."
 )
+WAIT_CAVEAT = (
+    "Memory decrease not advised yet: the history has gaps, so the peak may have "
+    "been missed. Collect more continuous data first."
+)
 
 
 def describe_basis(settings: RecommenderSettings) -> str:
@@ -52,7 +56,11 @@ def describe_basis(settings: RecommenderSettings) -> str:
 def build_recommendations(
     table: pd.DataFrame, settings: RecommenderSettings = DEFAULT_SETTINGS
 ) -> pd.DataFrame:
-    """One row per workload and container, gated by the data quality verdict."""
+    """One row per workload and container, gated by the data quality verdict.
+
+    A 'limited' row never advises lowering memory: its memory action becomes
+    'wait', because a gap in the history may hide the peak.
+    """
     quality = data_quality(table)
     current = request_comparison(table)[
         ["workload", "container", "cpu_request_cores", "memory_request_mib"]
@@ -89,6 +97,12 @@ def build_recommendations(
             if pd.isna(memory_current):
                 caveats.append("No current memory request recorded.")
 
+        cpu_action = action_for(cpu_current, cpu_rec, settings)
+        memory_action = action_for(memory_current, memory_rec, settings)
+        if status == "limited" and memory_action == "decrease":
+            memory_action = "wait"
+            caveats.append(WAIT_CAVEAT)
+
         rows.append(
             {
                 "workload": record["workload"],
@@ -98,11 +112,11 @@ def build_recommendations(
                 "cpu_current_request_cores": cpu_current,
                 "cpu_recommended_request_cores": cpu_rec,
                 "cpu_change_pct": relative_change(cpu_current, cpu_rec) * 100,
-                "cpu_action": action_for(cpu_current, cpu_rec, settings),
+                "cpu_action": cpu_action,
                 "memory_current_request_mib": memory_current,
                 "memory_recommended_request_mib": memory_rec,
                 "memory_change_pct": relative_change(memory_current, memory_rec) * 100,
-                "memory_action": action_for(memory_current, memory_rec, settings),
+                "memory_action": memory_action,
                 "basis": basis,
                 "caveats": " ".join(caveats),
             }
