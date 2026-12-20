@@ -14,6 +14,7 @@ workload are pooled, because a request is set per replica.
 - CPU: p90 of recorded usage x 1.15, floor 0.01 cores, rounded up to 0.01.
 - Memory: highest sampled usage x 1.20, floor 32 MiB, rounded up to 16 MiB.
 - Keep band: a recommendation within 10% of the current request is "keep".
+- Minimum coverage to act: 50% of the minutes in the history span.
 - Missing usage values are dropped first. No data gives no number.
 
 ## Data quality gate
@@ -21,27 +22,38 @@ workload are pooled, because a request is set per replica.
 The recommender uses the same verdict as the data quality check.
 
 - insufficient: no numbers, both actions "none", reasons shown.
-- limited: numbers shown with a low-confidence caveat. A memory decrease is
-  never advised: the action becomes "wait", because a gap in the history may
-  hide the peak. CPU and memory increases are still reported.
+- limited, coverage below 50%: numbers shown for information only. Every
+  action that would be given becomes "wait".
+- limited, coverage 50% or more: numbers and actions reported. A memory
+  decrease is never advised: the action becomes "wait", because a gap in the
+  history may hide the peak.
 - ok: numbers and actions reported normally.
 
 Actions: increase, decrease, keep, wait, none.
 
-## First run on the stored data (measured, 917 rows, namespace workloads)
+## Runs on the stored data (measured, namespace workloads)
 
-- memory-heavy, periodic, spiky: insufficient (92 to 102 recorded minutes,
-  16 to 17% coverage, longest gap 500 minutes).
-- steady: limited (628 recorded minutes, 31% coverage, longest gap 632
-  minutes). CPU p90 0.082 cores gave 0.10 against a request of 0.20.
-  Memory usage was a flat 3.6 MiB, so the 32 MiB floor decided the result.
+First run, 917 rows: memory-heavy, periodic, spiky were insufficient (92 to
+102 recorded minutes). steady was limited (31% coverage). Its memory usage
+was a flat 3.6 MiB, so the 32 MiB floor decided the result.
+
+After a 168 hour backfill from Prometheus, 2394 rows: all four workloads are
+limited, with 7% coverage (13% for steady) and a longest gap of 2178 minutes.
+The first version of the gate still gave CPU increases and decreases on this
+data, which is why the coverage rule above was added.
+
+Rows per day are about 155 to 181 on the days the cluster ran, against 1440
+possible, and none on 2026-12-19. The history comes only from the hours the
+laptop, Docker and the cluster were running.
 
 ## Known limits
 
 - One sample per minute hides short bursts. The spiky workload shows this.
   The highest sample is not the true peak.
-- The history has long gaps because it came from short collection runs.
-  More continuous collection is the real fix, not tuning.
-- The memory floor and all headroom values are untested choices.
+- The gaps come from cluster uptime, not from the collector. A scheduled
+  collect job cannot fill them, because Prometheus has no data for those
+  hours. Longer continuous running of the cluster is the real fix.
+- The memory floor, the headroom values and the 50% coverage rule are
+  untested choices.
 - Memory from the highest sample can be inflated by one outlier. A p99
   variant is a candidate for the strategy comparison in Phase 13.

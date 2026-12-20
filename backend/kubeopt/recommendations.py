@@ -31,6 +31,8 @@ COLUMNS = [
     "caveats",
 ]
 
+MIN_COVERAGE_TO_ACT = 0.50
+
 BASE_CAVEAT = (
     "Samples are one minute apart, so short bursts are not seen and the highest "
     "sample is not the true peak. Requests only: limits are not recommended."
@@ -38,6 +40,11 @@ BASE_CAVEAT = (
 WAIT_CAVEAT = (
     "Memory decrease not advised yet: the history has gaps, so the peak may have "
     "been missed. Collect more continuous data first."
+)
+LOW_COVERAGE_CAVEAT = (
+    "No action advised yet: only {coverage:.0%} of the minutes in the history are "
+    "recorded, below the {minimum:.0%} needed to act on a change. The numbers are "
+    "shown for information. Collect more continuous data first."
 )
 
 
@@ -54,12 +61,16 @@ def describe_basis(settings: RecommenderSettings) -> str:
 
 
 def build_recommendations(
-    table: pd.DataFrame, settings: RecommenderSettings = DEFAULT_SETTINGS
+    table: pd.DataFrame,
+    settings: RecommenderSettings = DEFAULT_SETTINGS,
+    min_coverage_to_act: float = MIN_COVERAGE_TO_ACT,
 ) -> pd.DataFrame:
     """One row per workload and container, gated by the data quality verdict.
 
-    A 'limited' row never advises lowering memory: its memory action becomes
-    'wait', because a gap in the history may hide the peak.
+    A 'limited' row with coverage below min_coverage_to_act gets 'wait' for
+    every action that would otherwise be given. Any other 'limited' row never
+    advises lowering memory: that action becomes 'wait' too, because a gap in
+    the history may hide the peak.
     """
     quality = data_quality(table)
     current = request_comparison(table)[
@@ -73,6 +84,7 @@ def build_recommendations(
     for record in merged.to_dict("records"):
         group = groups[(record["workload"], record["container"])]
         status = record["status"]
+        coverage = record["coverage"]
         cpu_current = record["cpu_request_cores"]
         memory_current = record["memory_request_mib"]
         caveats = [BASE_CAVEAT]
@@ -99,6 +111,17 @@ def build_recommendations(
 
         cpu_action = action_for(cpu_current, cpu_rec, settings)
         memory_action = action_for(memory_current, memory_rec, settings)
+
+        if status == "limited" and coverage < min_coverage_to_act:
+            if cpu_action != "none":
+                cpu_action = "wait"
+            if memory_action != "none":
+                memory_action = "wait"
+            caveats.append(
+                LOW_COVERAGE_CAVEAT.format(
+                    coverage=coverage, minimum=min_coverage_to_act
+                )
+            )
         if status == "limited" and memory_action == "decrease":
             memory_action = "wait"
             caveats.append(WAIT_CAVEAT)
