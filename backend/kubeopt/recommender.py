@@ -23,6 +23,15 @@ class RecommenderSettings:
     memory_floor_mib: float = 32.0
     memory_step_mib: float = 16.0
     keep_band: float = 0.10
+    # Risk bounds (Phase 12). Each one can only raise a recommendation.
+    # Largest allowed drop below the current request, as a fraction of it.
+    max_cpu_decrease: float = 0.50
+    max_memory_decrease: float = 0.30
+    # CPU floor as a share of the highest sample, by CPU profile.
+    cpu_peak_floor_spiky: float = 0.80  # used for spiky and bimodal
+    cpu_peak_floor_variable: float = 0.60
+    # Memory headroom used instead of memory_headroom when memory is "varying".
+    memory_headroom_varying: float = 1.30
 
 
 DEFAULT_SETTINGS = RecommenderSettings()
