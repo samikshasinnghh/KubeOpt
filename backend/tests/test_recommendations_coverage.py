@@ -45,8 +45,8 @@ def test_low_coverage_waits_on_every_change():
     row = build_recommendations(make_table("sparse", SPARSE_MINUTES)).iloc[0]
     assert row["status"] == "limited"
     # The numbers are still shown for information
-    assert row["cpu_recommended_request_cores"] == pytest.approx(0.23)
-    assert row["memory_recommended_request_mib"] == pytest.approx(128.0)
+    assert row["cpu_recommended_request_cores"] == pytest.approx(0.25)
+    assert row["memory_recommended_request_mib"] == pytest.approx(192.0)
     assert row["cpu_action"] == "wait"
     assert row["memory_action"] == "wait"
     assert "only 20% of the minutes" in row["caveats"]

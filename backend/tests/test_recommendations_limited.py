@@ -44,8 +44,8 @@ def make_table(workload, minutes, mem_mib=100, mem_req_mib=256):
 def test_limited_row_waits_instead_of_lowering_memory():
     row = build_recommendations(make_table("gamma", LIMITED_MINUTES)).iloc[0]
     assert row["status"] == "limited"
-    # 100 MiB x 1.2 = 120, rounded up to 128, against a request of 256
-    assert row["memory_recommended_request_mib"] == pytest.approx(128.0)
+    # 100 MiB x 1.2 = 120 -> 128, raised to 192 by the 30% decrease limit on 256
+    assert row["memory_recommended_request_mib"] == pytest.approx(192.0)
     assert row["memory_action"] == "wait"
     assert "Memory decrease not advised" in row["caveats"]
     # CPU is not affected by the rule

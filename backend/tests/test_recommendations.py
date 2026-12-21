@@ -45,13 +45,15 @@ def test_ok_workload_gets_numbers_and_actions():
     result = build_recommendations(make_table("alpha", range(1500)))
     row = result.iloc[0]
     assert row["status"] == "ok"
-    # CPU: 0.2 x 1.15 = 0.23, against a request of 0.5 -> -54%
-    assert row["cpu_recommended_request_cores"] == pytest.approx(0.23)
-    assert row["cpu_change_pct"] == pytest.approx(-54.0)
+    # CPU: 0.2 x 1.15 = 0.23, but the 50% decrease limit on a request of 0.5
+    # raises it to 0.25 -> -50%
+    assert row["cpu_recommended_request_cores"] == pytest.approx(0.25)
+    assert row["cpu_change_pct"] == pytest.approx(-50.0)
     assert row["cpu_action"] == "decrease"
-    # Memory: 100 MiB x 1.2 = 120, rounded up to 128, against 256 -> -50%
-    assert row["memory_recommended_request_mib"] == pytest.approx(128.0)
-    assert row["memory_change_pct"] == pytest.approx(-50.0)
+    # Memory: 100 MiB x 1.2 = 120, rounded up to 128, but the 30% decrease limit
+    # on a request of 256 gives 179.2, rounded up to 192 -> -25%
+    assert row["memory_recommended_request_mib"] == pytest.approx(192.0)
+    assert row["memory_change_pct"] == pytest.approx(-25.0)
     assert row["memory_action"] == "decrease"
     assert "one minute apart" in row["caveats"]
 
@@ -73,7 +75,7 @@ def test_limited_workload_gets_numbers_with_low_confidence():
     result = build_recommendations(make_table("gamma", minutes))
     row = result.iloc[0]
     assert row["status"] == "limited"
-    assert row["cpu_recommended_request_cores"] == pytest.approx(0.23)
+    assert row["cpu_recommended_request_cores"] == pytest.approx(0.25)
     assert "Low confidence" in row["caveats"]
 
 
