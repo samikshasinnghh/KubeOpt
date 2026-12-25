@@ -27,6 +27,22 @@ SHORT_NAMES = {
 }
 
 
+def _bounds_line(record: dict) -> str | None:
+    """One line about the risk bounds, or None if the row has no numbers."""
+    if pd.isna(record["cpu_unbounded_cores"]) and pd.isna(record["memory_unbounded_mib"]):
+        return None
+    parts = []
+    if record["cpu_bound"] != "none":
+        parts.append(
+            f"cpu {record['cpu_bound']} (unbounded {record['cpu_unbounded_cores']:.2f} cores)"
+        )
+    if record["memory_bound"] != "none":
+        parts.append(
+            f"memory {record['memory_bound']} (unbounded {record['memory_unbounded_mib']:g} MiB)"
+        )
+    return "; ".join(parts) if parts else "none applied"
+
+
 def format_report(result: pd.DataFrame, detail: bool = False) -> str:
     """Plain-text report. CPU is in cores, memory in MiB."""
     if result.empty:
@@ -43,6 +59,9 @@ def format_report(result: pd.DataFrame, detail: bool = False) -> str:
             lines.append(f"{record['workload']} / {record['container']}: {record['status']}")
             if record["reasons"]:
                 lines.append(f"  reasons: {record['reasons']}")
+            bounds = _bounds_line(record)
+            if bounds is not None:
+                lines.append(f"  bounds: {bounds}")
             lines.append(f"  caveats: {record['caveats']}")
         lines.append("")
         lines.append(f"Basis: {result['basis'].iloc[0]}")
