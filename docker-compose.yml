@@ -16,5 +16,16 @@ services:
       timeout: 3s
       retries: 10
 
+  api:
+    build: .
+    image: kubeopt-api:0.1.0
+    environment:
+      KUBEOPT_DATABASE_URL: postgresql+psycopg://kubeopt:kubeopt@db:5432/kubeopt
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   kubeopt_pgdata:
