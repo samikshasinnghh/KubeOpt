@@ -1,0 +1,8 @@
+image: kubeopt-api:0.1.0
+databaseSecret: kubeopt-db
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
