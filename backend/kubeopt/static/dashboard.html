@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KubeOpt</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:2rem}
+div.t{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #ccc;padding:4px 8px;text-align:left;white-space:nowrap}
+</style>
+</head>
+<body>
+<h1>KubeOpt</h1>
+<p>Recommendation only. Nothing in the cluster is changed.</p>
+<p>
+Namespace <input id="ns" value="default">
+Strategy <select id="st"></select>
+<button id="rec">Recommendations</button>
+<button id="rep">Replay (stored)</button>
+<button id="syn">Replay (synthetic)</button>
+</p>
+<p id="msg"></p>
+<div class="t"><table id="out"></table></div>
+<script>
+const $ = id => document.getElementById(id);
+
+async function get(url) {
+  const r = await fetch(url);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ? j.error.message : "HTTP " + r.status);
+  return j;
+}
+
+function table(rows) {
+  $("out").replaceChildren();
+  if (!rows.length) return;
+  const keys = Object.keys(rows[0]);
+  const head = $("out").insertRow();
+  keys.forEach(k => head.appendChild(document.createElement("th")).textContent = k);
+  rows.forEach(row => {
+    const tr = $("out").insertRow();
+    keys.forEach(k => tr.insertCell().textContent = row[k] ?? "-");
+  });
+}
+
+async function show(url, field) {
+  $("msg").textContent = "Loading...";
+  table([]);
+  try {
+    const j = await get(url);
+    const source = j.synthetic ? "SYNTHETIC data, not real measurements" : "Stored data";
+    $("msg").textContent = source + ". Rows: " + j.count;
+    table(j[field]);
+  } catch (e) {
+    $("msg").textContent = "Error: " + e.message;
+  }
+}
+
+const ns = () => encodeURIComponent($("ns").value.trim());
+$("rec").onclick = () => show(`/api/v1/recommendations?namespace=${ns()}&strategy=${$("st").value}`, "recommendations");
+$("rep").onclick = () => show(`/api/v1/replay?namespace=${ns()}`, "summary");
+$("syn").onclick = () => show("/api/v1/replay?synthetic=true", "summary");
+
+get("/api/v1/strategies")
+  .then(j => j.strategies.forEach(s => $("st").add(new Option(s.name))))
+  .catch(e => $("msg").textContent = "Error: " + e.message);
+</script>
+</body>
+</html>
