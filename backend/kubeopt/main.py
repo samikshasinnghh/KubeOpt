@@ -3,7 +3,7 @@ import logging
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from kubeopt.api.routes import health
+from kubeopt.api.routes import health, recommendations
 from kubeopt.config import get_settings
 from kubeopt.errors import KubeOptError
 from kubeopt.logging import setup_logging
@@ -17,6 +17,7 @@ def create_app() -> FastAPI:
 
     app = FastAPI(title=settings.app_name, version="0.1.0")
     app.include_router(health.router)
+    app.include_router(recommendations.router)
 
     @app.exception_handler(KubeOptError)
     async def handle_kubeopt_error(request: Request, exc: KubeOptError) -> JSONResponse:
