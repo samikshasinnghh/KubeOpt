@@ -10,8 +10,10 @@ All endpoints are read-only. KubeOpt never changes a cluster in v1.
 - GET /api/v1/replay: summary per strategy and workload, averaged over three
   cut points. With synthetic=true it replays made-up traces and the response
   says "synthetic": true. Without it, namespace is required and stored data is
-  used. Stored data is usually too thin to replay (coverage 11 to 13%, measured
-  2026-12-25), so many rows will be null.
+  used. Stored data has large gaps (10 to 12% of minutes recorded,
+  measured 2026-12-25). Replay still returns numbers, but zero shortfall on
+  such data is not proof of safety.
+- GET /dashboard: a read-only page over the three endpoints above.
 
 Errors use the existing JSON shape: 404 not_found when nothing is stored,
 422 validation_failed for an unknown strategy or a missing namespace, 503

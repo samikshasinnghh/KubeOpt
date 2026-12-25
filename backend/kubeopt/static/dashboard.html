@@ -50,7 +50,7 @@ async function show(url, field) {
   table([]);
   try {
     const j = await get(url);
-    const source = j.synthetic ? "SYNTHETIC data, not real measurements" : "Stored data";
+    const source = j.synthetic ? "SYNTHETIC data, not real measurements" : "Stored data (check coverage in Recommendations; gaps can hide shortfalls)";
     $("msg").textContent = source + ". Rows: " + j.count;
     table(j[field]);
   } catch (e) {
