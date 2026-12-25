@@ -100,6 +100,19 @@ run saved only 4 new rows. Prometheus has no data for the hours it was not
 running, so nothing can fill that hole. The longest gap is now 5086 minutes
 (about 3.5 days) and steady coverage is 11%. Every row still says "wait".
 
+## Strategy comparison (Phase 13)
+
+Two new settings: memory_percentile (1.0 = highest sample, the default) and
+min_coverage_to_act (the 50% rule, now a setting; the function argument still
+overrides it). strategies.py holds named settings sets: baseline (the
+defaults) and memory_p99 (memory from the 99th percentile, which ignores one
+odd reading in a hundred). compare_strategies runs them on the same table and
+returns one row per strategy, workload and container.
+
+The comparison shows how the numbers differ. It does not show which one is
+safer: that needs the replay phases. memory_p99 can under-provision if the
+true peak is a rare spike, so it is not the default.
+
 ## Known limits
 
 - One sample per minute hides short bursts. The spiky workload shows this.
@@ -116,4 +129,4 @@ running, so nothing can fill that hole. The longest gap is now 5086 minutes
 - The memory floor, the headroom values, the bound values and the 50%
   coverage rule are untested choices.
 - Memory from the highest sample can be inflated by one outlier. A p99
-  variant is a candidate for the strategy comparison in Phase 13.
+  variant is available as the memory_p99 strategy (Phase 13), not the default.

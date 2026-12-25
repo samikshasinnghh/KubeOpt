@@ -38,7 +38,7 @@ COLUMNS = [
     "memory_unbounded_mib",
 ]
 
-MIN_COVERAGE_TO_ACT = 0.50
+MIN_COVERAGE_TO_ACT = DEFAULT_SETTINGS.min_coverage_to_act
 
 BASE_CAVEAT = (
     "Samples are one minute apart, so short bursts are not seen and the highest "
@@ -58,12 +58,18 @@ BOUND_CAVEAT = (
 )
 
 
+def _memory_basis(settings: RecommenderSettings) -> str:
+    if settings.memory_percentile >= 1:
+        return "highest sampled usage"
+    return f"p{settings.memory_percentile * 100:g} of recorded memory usage"
+
+
 def describe_basis(settings: RecommenderSettings) -> str:
     return (
         f"CPU: p{settings.cpu_percentile * 100:g} of recorded usage x "
         f"{settings.cpu_headroom:g}, floor {settings.cpu_floor_cores:g} cores, "
         f"rounded up to {settings.cpu_step_cores:g}. "
-        f"Memory: highest sampled usage x {settings.memory_headroom:g}, "
+        f"Memory: {_memory_basis(settings)} x {settings.memory_headroom:g}, "
         f"floor {settings.memory_floor_mib:g} MiB, "
         f"rounded up to {settings.memory_step_mib:g} MiB. "
         "Samples from all Pods of a workload are pooled. "
@@ -85,7 +91,7 @@ def _highest(values) -> float:
 def build_recommendations(
     table: pd.DataFrame,
     settings: RecommenderSettings = DEFAULT_SETTINGS,
-    min_coverage_to_act: float = MIN_COVERAGE_TO_ACT,
+    min_coverage_to_act: float | None = None,
 ) -> pd.DataFrame:
     """One row per workload and container, gated by the data quality verdict.
 
@@ -98,6 +104,8 @@ def build_recommendations(
     advises lowering memory: that action becomes 'wait' too, because a gap in
     the history may hide the peak.
     """
+    if min_coverage_to_act is None:
+        min_coverage_to_act = settings.min_coverage_to_act
     quality = data_quality(table)
     current = request_comparison(table)[
         ["workload", "container", "cpu_request_cores", "memory_request_mib"]

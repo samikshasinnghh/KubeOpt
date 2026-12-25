@@ -32,6 +32,19 @@ class RecommenderSettings:
     cpu_peak_floor_variable: float = 0.60
     # Memory headroom used instead of memory_headroom when memory is "varying".
     memory_headroom_varying: float = 1.30
+    # Phase 13 strategy options.
+    # Share of memory samples used as the peak: 1.0 is the highest sample,
+    # 0.99 ignores one odd reading in a hundred.
+    memory_percentile: float = 1.0
+    # A history with low coverage needs this share of recorded minutes before
+    # any action is advised.
+    min_coverage_to_act: float = 0.50
+
+    def __post_init__(self):
+        if not 0 < self.memory_percentile <= 1:
+            raise ValueError("memory_percentile must be above 0 and at most 1")
+        if not 0 <= self.min_coverage_to_act <= 1:
+            raise ValueError("min_coverage_to_act must be between 0 and 1")
 
 
 DEFAULT_SETTINGS = RecommenderSettings()
@@ -62,11 +75,12 @@ def recommend_memory_mib(
     """Memory request in MiB: highest sampled usage, times headroom, floored, rounded up.
 
     The highest sample is not the true peak, because samples are one minute apart.
+    With memory_percentile below 1 the percentile replaces the highest sample.
     """
     recorded = _recorded(values_bytes)
     if recorded.empty:
         return NAN
-    raw = float(recorded.max()) / MIB * settings.memory_headroom
+    raw = float(recorded.quantile(settings.memory_percentile)) / MIB * settings.memory_headroom
     return _round_up(max(raw, settings.memory_floor_mib), settings.memory_step_mib)
 
 
