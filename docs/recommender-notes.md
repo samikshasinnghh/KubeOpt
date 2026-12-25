@@ -1,4 +1,4 @@
-﻿# Recommender notes (Phase 10)
+﻿# Recommender notes (Phases 10 and 12)
 
 Recommendation only. KubeOpt never changes a cluster in v1. Requests are
 recommended, limits are not.
@@ -16,6 +16,35 @@ workload are pooled, because a request is set per replica.
 - Keep band: a recommendation within 10% of the current request is "keep".
 - Minimum coverage to act: 50% of the minutes in the history span.
 - Missing usage values are dropped first. No data gives no number.
+
+## Risk bounds (Phase 12)
+
+The percentile number can be too low for a risky workload. Risk bounds add
+guard rails. Every bound can only raise a number, never lower it, and
+increases are never capped. All values are starting choices, not validated.
+
+- Max decrease, CPU: the request may not drop below 50% of the current one.
+- Max decrease, memory: the request may not drop below 70% of the current
+  one (a drop of at most 30%). Memory gets the tighter limit because running
+  out of memory kills the process, while a CPU shortage only slows it down.
+- Peak floor, CPU labelled spiky or bimodal: at least 80% of the highest
+  sample.
+- Peak floor, CPU labelled variable: at least 60% of the highest sample.
+- Varying memory: headroom 1.30 instead of 1.20.
+- steady, idle, flat and unknown profiles get no shape bound.
+
+If two bounds apply, the one giving the larger number is named. The actions
+are computed from the bounded numbers. The data quality gate still runs last,
+so "wait" and "none" behave as before.
+
+Each row has four extra columns: cpu_bound and memory_bound (none, or the
+rule that raised the number) and cpu_unbounded_cores and memory_unbounded_mib
+(the number before bounding). The row caveats name the rule and the unbounded
+value. "python -m kubeopt.recommend --detail" prints one "bounds:" line per
+row that has numbers.
+
+The code is in risk_bounds.py (pure functions) and recommendations.py. The
+settings are in RecommenderSettings.
 
 ## Data quality gate
 
@@ -46,14 +75,45 @@ Rows per day are about 155 to 181 on the days the cluster ran, against 1440
 possible, and none on 2026-12-19. The history comes only from the hours the
 laptop, Docker and the cluster were running.
 
+### With the risk bounds (2026-12-20, about 2440 rows)
+
+All four workloads were still limited, with coverage of 13% (17% for steady),
+so every action was "wait". The bounds changed the numbers shown:
+
+- memory-heavy CPU: unbounded 0.01 cores, raised to 0.05 by max_decrease
+  (current request 0.100).
+- periodic, spiky and steady memory: unbounded 32 MiB, raised to 48 MiB by
+  max_decrease (current request 64 MiB). The workloads use about 3.6 MiB, so
+  the 32 MiB floor alone would have halved the request.
+- No peak floor fired. The spiky workload showed no CPU bound, so the
+  classifier did not label it spiky in this data (my inference). One sample
+  per minute hides its bursts. The peak floor is proven only by the made-up
+  tests, not on real data.
+
+### After the outage (2026-12-25, 5052 rows)
+
+Scheduled collection (every 6 hours, Windows Task Scheduler) saved rows on
+20, 21 and 22 December. From the 22 December 18:00 run on, every run failed
+or never finished, because Docker Desktop and WSL hung and the cluster was
+not ready. After a Windows restart, Prometheus was healthy again and a manual
+run saved only 4 new rows. Prometheus has no data for the hours it was not
+running, so nothing can fill that hole. The longest gap is now 5086 minutes
+(about 3.5 days) and steady coverage is 11%. Every row still says "wait".
+
 ## Known limits
 
 - One sample per minute hides short bursts. The spiky workload shows this.
   The highest sample is not the true peak.
+- The peak floor uses the highest sample. CPU samples are 2 minute averages,
+  so the true peak is higher. The floor lowers the risk and does not remove it.
 - The gaps come from cluster uptime, not from the collector. A scheduled
   collect job cannot fill them, because Prometheus has no data for those
-  hours. Longer continuous running of the cluster is the real fix.
-- The memory floor, the headroom values and the 50% coverage rule are
-  untested choices.
+  hours (it keeps 2 days, in an emptyDir). Longer continuous running of the
+  cluster is the real fix.
+- The bounds only raise numbers, so they can over-provision. Whether the
+  values are right needs the backtesting phases.
+- The bound tests use made-up numbers (synthetic).
+- The memory floor, the headroom values, the bound values and the 50%
+  coverage rule are untested choices.
 - Memory from the highest sample can be inflated by one outlier. A p99
   variant is a candidate for the strategy comparison in Phase 13.
